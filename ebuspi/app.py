@@ -66,7 +66,8 @@ class App:
         self.store = Store(self.client, c["read"], c["poll"], e["circuit"], clock=clock, on_change=self.udp.notify)
         self.setmode = SetMode(c["setmode"], self.client, clock=clock)
         self.mqtt = MqttStatus(c["mqtt"])
-        self.net = NetWatch(c["network"], self.wifi, self.system, clock=clock) if c["network"]["enabled"] else None
+        self.net = NetWatch(c["network"], self.wifi, self.system, clock=clock,
+                            contact=self._tunnel_contact) if c["network"]["enabled"] else None
         self.clients = ClientWatch(clock=clock)
         self.checks = Checks(c["checks"], self.store, self.setmode, lambda: self.ebusd_info, clock=clock,
                              clients=self.clients)
@@ -82,6 +83,12 @@ class App:
         self.restarts = collections.deque(maxlen=20)
         self.ringlog = None
         self.stop = threading.Event()
+
+    def _tunnel_contact(self):
+        """Laatste contact met Flux via de tunnel; None als de tunnel uit staat (dan geen watchdog op Flux)."""
+        if not self.cfg.section("tunnel").get("enabled"):
+            return None
+        return self.tunnel.last_contact or 0.0
 
     # ------------------------------------------------------------ acties
     def send_hex(self, data, source=None):

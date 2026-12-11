@@ -258,3 +258,16 @@ class Wifi:
 
     def reconnect(self):
         return self.nmcli("device", "connect", self.iface, timeout=45)
+
+    def ipv4(self, device):
+        """IPv4-adressen van een interface (zonder /prefix); leeg = geen adres gekregen."""
+        rc, out, _ = self.nmcli("-g", "IP4.ADDRESS", "device", "show", device, timeout=10)
+        return [a.strip().split("/")[0] for a in out.replace("|", "\n").splitlines() if a.strip()]
+
+    def kick(self, device, connection=""):
+        """Verbinding opnieuw opzetten (nieuwe DHCP-aanvraag); werkt ook als NetworkManager had opgegeven."""
+        if connection and connection != "--":
+            rc, _, _ = self.nmcli("connection", "up", connection, "ifname", device, timeout=60)
+        else:
+            rc, _, _ = self.nmcli("device", "connect", device, timeout=60)
+        return rc == 0

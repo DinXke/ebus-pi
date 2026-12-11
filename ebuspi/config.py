@@ -118,6 +118,10 @@ DEFAULTS = {
         "hotspot_ip": "10.42.0.1",
         "after_s": 60,
         "retry_s": 180,
+        "watchdog": True,           # verbinding opnieuw opzetten zonder IP-adres of zonder contact met Flux
+        "no_ip_s": 120,
+        "no_contact_s": 900,
+        "kick_max_s": 3600,
     },
     "checks": {
         "enabled": True,

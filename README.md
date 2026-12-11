@@ -8,6 +8,7 @@ Raspberry Pi OS Lite met:
 - een **Modbus TCP-server** (poort 502) voor Loxone, in beide richtingen;
 - een **beheerwebsite** voor status, waarden, SetMode, wifi, ebusd-opties, logboek, updates en herstart;
 - **wifi met een noodhotspot** `ebus-pi` en captive portal (dezelfde aanpak als het KHZS-timingkastje);
+- **netwerk-watchdog**: geen bruikbaar IP-adres (bv. na een stroomonderbreking sneller op dan de DHCP-server) of 15 min geen contact met Flux = de verbinding opnieuw opzetten, met oplopend uitstel (5 min tot 1 u);
 - **bewaking**: watchdog, controles op de ketel, gezondheid op MQTT, logboek in RAM, en updates met automatisch terugdraaien.
 
 Alles werkt **zonder Flux**. MQTT is enkel uitvoer, en de tunnel naar Flux is optioneel. Het lokale beheer op

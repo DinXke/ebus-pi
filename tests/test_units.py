@@ -254,6 +254,19 @@ class W:
     def reconnect(self):
         self.log.append("reconnect")
 
+    ips = {}
+    devs = []
+
+    def ipv4(self, device):
+        return self.ips.get(device, [])
+
+    def devices(self):
+        return self.devs
+
+    def kick(self, device, connection=""):
+        self.log.append(f"kick {device}")
+        return True
+
 
 class S:
     def __init__(self):
@@ -279,6 +292,63 @@ def test_hotspot_na_after_s_en_weer_uit():
     w.clients = 0
     n.step()
     assert not w.ap and s.captive_on is False
+
+
+def test_watchdog_zonder_ip_na_stroomonderbreking():
+    """Pi sneller op dan de DHCP-server: verbonden maar 169.254.x -> na no_ip_s opnieuw verbinden, met uitstel."""
+    clock, w, s = Clock(), W(), S()
+    w.up_ = [{"device": "eth0", "connection": "Wired connection 1"}]
+    w.ips = {"eth0": ["169.254.12.7"]}
+    n = NetWatch({"after_s": 60, "retry_s": 180, "hotspot_ssid": "x", "hotspot_ip": "10.42.0.1", "no_ip_s": 120},
+                 w, s, clock=clock)
+    n.step()
+    clock.tick(119)
+    n.step()
+    assert w.log == []
+    clock.tick(2)
+    n.step()
+    assert w.log == ["kick eth0"] and n.last_kick["reason"] == "geen IP-adres (DHCP)"
+    clock.tick(200)
+    n.step()
+    assert w.log == ["kick eth0"]                                   # eerst 5 min wachten
+    clock.tick(101)
+    n.step()
+    assert w.log == ["kick eth0"] * 2
+    clock.tick(301)
+    n.step()
+    assert w.log == ["kick eth0"] * 2                               # daarna 10 min
+    w.ips = {"eth0": ["192.168.255.3"]}                             # DHCP gelukt
+    n.step()
+    assert n.no_ip_since is None and n.kick_wait == 300 and n.status()["watchdog"]["kicks"] == 2
+
+
+def test_watchdog_kabel_zonder_verbinding_en_geen_contact():
+    clock, w, s = Clock(), W(), S()
+    w.devs = [{"device": "eth0", "type": "ethernet", "state": "disconnected", "connection": "--"}]
+    contact = {"t": None}
+    n = NetWatch({"after_s": 10_000, "no_ip_s": 120, "no_contact_s": 900, "hotspot_ssid": "x", "hotspot_ip": "x"},
+                 w, s, clock=clock, contact=lambda: contact["t"])
+    n.step()
+    clock.tick(121)
+    n.step()
+    assert w.log == ["kick eth0"]
+    # wel een adres, maar de tunnel hoort Flux niet meer
+    w.devs = []
+    w.up_ = [{"device": "eth0", "connection": "Wired connection 1"}]
+    w.ips = {"eth0": ["192.168.255.3"]}
+    contact["t"] = clock()
+    n.step()
+    clock.tick(899)
+    n.step()
+    assert w.log == ["kick eth0"]
+    clock.tick(2)
+    n.step()
+    assert w.log == ["kick eth0"] * 2 and n.last_kick["reason"] == "geen contact met Flux"
+    # tunnel uit (None): geen watchdog op Flux
+    contact["t"] = None
+    clock.tick(5000)
+    n.step()
+    assert w.log == ["kick eth0"] * 2
 
 
 def test_nm_split():
